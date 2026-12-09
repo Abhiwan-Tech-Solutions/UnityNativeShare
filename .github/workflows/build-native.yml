@@ -1,0 +1,56 @@
+name: Build native plugins
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["Native~/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash "Native~/macOS/build_macos.sh"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: Plugins/macOS }
+
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: x64,   cmake: x64,   dir: x64 }
+          - { arch: x86,   cmake: Win32, dir: x86 }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          cmake -S "Native~/Windows" -B build -A ${{ matrix.cmake }}
+          cmake --build build --config Release
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item build/Release/OpenNativeShare.dll out/OpenNativeShare.dll
+          Copy-Item "Native~/Meta/OpenNativeShare.${{ matrix.arch }}.dll.meta" out/OpenNativeShare.dll.meta
+      - uses: actions/upload-artifact@v4
+        with: { name: win-${{ matrix.arch }}, path: out }
+
+  commit:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: Plugins/macOS }
+      - uses: actions/download-artifact@v4
+        with: { name: win-x64, path: Plugins/Windows/x64 }
+      - uses: actions/download-artifact@v4
+        with: { name: win-x86, path: Plugins/Windows/x86 }
+      - name: Commit binaries
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add Plugins
+          git diff --cached --quiet || (git commit -m "Update native binaries" && git push)
