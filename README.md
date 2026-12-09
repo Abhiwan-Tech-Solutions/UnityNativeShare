@@ -23,7 +23,7 @@ new NativeShare().AddFile(bytes, "report.pdf").Share(); // generated data
 ## Install
 `Window > Package Manager > + > Add package from git URL...`
 ```
-https://github.com/YOUR_GITHUB_NAME/OpenNativeShare.git
+https://github.com/Abhiwan-Tech-Solutions/NativeShare_Unity.git
 ```
 Import the **Demo** sample from the Package Manager to try it.
 
