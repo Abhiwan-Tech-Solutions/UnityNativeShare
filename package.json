@@ -5,8 +5,19 @@
   "description": "One-line native share sheet for Unity: share text, images, videos and any file on Android, iOS, macOS and Windows (with Editor support).",
   "unity": "2020.3",
   "unityRelease": "18f1",
-  "keywords": ["share", "native share", "share sheet", "android", "ios", "macos", "windows"],
-  "author": { "name": "YOUR NAME", "url": "https://github.com/YOUR_GITHUB_NAME" },
+  "keywords": [
+    "share",
+    "native share",
+    "share sheet",
+    "android",
+    "ios",
+    "macos",
+    "windows"
+  ],
+  "author": {
+    "name": "Primus",
+    "url": "https://github.com/Abhiwan-Tech-Solutions/NativeShare_Unity"
+  },
   "license": "MIT",
   "dependencies": {
     "com.unity.modules.androidjni": "1.0.0",
@@ -14,6 +25,10 @@
     "com.unity.modules.screencapture": "1.0.0"
   },
   "samples": [
-    { "displayName": "Demo", "description": "IMGUI demo: share text, image, file and screenshot.", "path": "Samples~/Demo" }
+    {
+      "displayName": "Demo",
+      "description": "IMGUI demo: share text, image, file and screenshot.",
+      "path": "Samples~/Demo"
+    }
   ]
 }
