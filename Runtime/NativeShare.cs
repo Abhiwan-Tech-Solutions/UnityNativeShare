@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace OpenNativeShare
@@ -23,6 +24,14 @@ namespace OpenNativeShare
         private ShareCallback callback;
 
         private static bool cleaned;
+
+        /// <summary>
+        /// Windows only (ignored elsewhere). The Windows share UI shows some targets (Teams, Mail...) as a small
+        /// overlay that can stay blank for text-only shares. When true (default), a text-only share also attaches
+        /// the text as a .txt file, which Windows hands over to the target app reliably.
+        /// </summary>
+        public static bool WindowsShareTextAsFile = true;
+        public static string WindowsTextFileName = "message.txt";
 
         // ---------------------------------------------------------------- builder API
 
@@ -122,6 +131,18 @@ namespace OpenNativeShare
                 return false;
             }
 
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+            if (WindowsShareTextAsFile && request.Files.Count == 0 && !string.IsNullOrEmpty(request.Text))
+            {
+                UTF8Encoding utf8 = new UTF8Encoding(true); // BOM keeps Notepad happy with non-ASCII text
+                byte[] body = utf8.GetBytes(request.Text);
+                byte[] bom = utf8.GetPreamble();
+                byte[] all = new byte[bom.Length + body.Length];
+                System.Buffer.BlockCopy(bom, 0, all, 0, bom.Length);
+                System.Buffer.BlockCopy(body, 0, all, bom.Length, body.Length);
+                AddFile(all, WindowsTextFileName);
+            }
+#endif
             IShareBackend backend = ShareBackendFactory.Get();
             if (!backend.IsSupported)
             {
@@ -150,6 +171,19 @@ namespace OpenNativeShare
         {
             if (!NativeShareCallbackReceiver.StartRoutine(ScreenshotRoutine(text, title, onComplete)))
                 Debug.LogWarning("[OpenNativeShare] ShareScreenshot only works in Play mode.");
+        }
+
+        /// <summary>
+        /// Copies text to the system clipboard on every platform (Android, iOS, Windows, macOS, WebGL).
+        /// On WebGL call it from a click/tap handler (browser requirement).
+        /// </summary>
+        public static void CopyToClipboard(string text)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLShareBackend.Copy(text);
+#else
+            GUIUtility.systemCopyBuffer = text ?? "";
+#endif
         }
 
         /// <summary>Deletes all temporary files created by this plugin.</summary>

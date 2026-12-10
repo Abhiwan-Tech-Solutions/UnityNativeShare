@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+  <meta charset="utf-8">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    html, body { margin: 0; height: 100%; background: #231f20; font-family: Arial, sans-serif; }
+    #unity-container { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+    #unity-canvas { width: 100%; height: 100%; background: #231f20; display: block; }
+    #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; text-align: center; }
+    #bar { width: 200px; height: 8px; background: #555; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    #bar-full { width: 0%; height: 100%; background: #2d6cdf; }
+
+    /* ---- custom share dialog (used by OpenNativeShareCustomHandler below) ---- */
+    #share-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 9999; align-items: center; justify-content: center; }
+    #share-box { background: #fff; color: #111; border-radius: 14px; padding: 18px; width: 340px; max-width: 92vw; }
+    #share-box h3 { margin: 0 0 6px; }
+    #share-preview { font-size: 13px; color: #555; white-space: pre-wrap; word-break: break-word; margin-bottom: 10px; max-height: 90px; overflow: hidden; }
+    #share-box button { display: block; width: 100%; margin: 6px 0; padding: 11px; border: 0; border-radius: 8px; background: #2d6cdf; color: #fff; font-size: 15px; cursor: pointer; }
+    #share-box button.grey { background: #888; }
+  </style>
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">Loading {{{ PRODUCT_NAME }}}...<div id="bar"><div id="bar-full"></div></div></div>
+  </div>
+
+  <!-- Custom share dialog markup -->
+  <div id="share-bg">
+    <div id="share-box">
+      <h3 id="share-title">Share</h3>
+      <div id="share-preview"></div>
+      <div id="share-buttons"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------------------------------------------------------------------------------------------
+    // OPEN NATIVE SHARE - custom WebGL handler.
+    // If this function exists, OpenNativeShare.jslib calls it instead of its built-in logic:
+    //   payload = { title, text, url, files: [File, ...] }
+    //   done(code, target)  ->  code 1 = shared, 2 = cancelled; target = free text (e.g. "whatsapp")
+    // Delete this whole function to go back to the built-in behaviour.
+    // ---------------------------------------------------------------------------------------------
+    window.OpenNativeShareCustomHandler = function (payload, done) {
+      var data = {};
+      if (payload.title) data.title = payload.title;
+      if (payload.text)  data.text  = payload.text;
+      if (payload.url)   data.url   = payload.url;
+      if (payload.files && payload.files.length) data.files = payload.files;
+
+      // 1) Try the device's native share sheet first (mobile browsers, Safari, Edge/Chrome on Windows).
+      var canNative = false;
+      try { canNative = !!navigator.share && (!navigator.canShare || navigator.canShare(data)); } catch (e) {}
+      if (canNative) {
+        navigator.share(data).then(
+          function () { done(1, ''); },
+          function (err) { if (err && err.name === 'AbortError') done(2, ''); else showDialog(payload, data, done); });
+        return;
+      }
+      // 2) Otherwise show our own styled dialog.
+      showDialog(payload, data, done);
+    };
+
+    function showDialog(payload, data, done) {
+      var bg = document.getElementById('share-bg');
+      var box = document.getElementById('share-buttons');
+      var full = [payload.text, payload.url].filter(Boolean).join('\n');
+      document.getElementById('share-title').textContent = payload.title || 'Share';
+      document.getElementById('share-preview').textContent = full;
+      box.innerHTML = '';
+      var finished = false;
+      function finish(code, target) { if (finished) return; finished = true; bg.style.display = 'none'; done(code, target); }
+      function add(label, fn, grey) { var b = document.createElement('button'); b.textContent = label; if (grey) b.className = 'grey'; b.onclick = fn; box.appendChild(b); }
+      function enc(s) { return encodeURIComponent(s || ''); }
+
+      if (navigator.share) add('Share via device...', function () { navigator.share(data).then(function () { finish(1, ''); }, function () {}); });
+      if (full) {
+        add('Copy', function () { navigator.clipboard.writeText(full).then(function () { finish(1, 'clipboard'); }); });
+        add('WhatsApp', function () { window.open('https://wa.me/?text=' + enc(full), '_blank', 'noopener'); finish(1, 'whatsapp'); });
+        add('Telegram', function () { window.open('https://t.me/share/url?url=' + enc(payload.url || ' ') + '&text=' + enc(payload.text), '_blank', 'noopener'); finish(1, 'telegram'); });
+        add('Email', function () { window.location.href = 'mailto:?subject=' + enc(payload.title) + '&body=' + enc(full); finish(1, 'email'); });
+      }
+      (payload.files || []).forEach(function (f) {
+        add('Download ' + f.name, function () {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); finish(1, 'download');
+        });
+      });
+      add('Cancel', function () { finish(2, ''); }, true);
+      bg.onclick = function (e) { if (e.target === bg) finish(2, ''); };
+      bg.style.display = 'flex';
+    }
+
+    // ---------------- standard Unity loader (Unity 2020.3+) ----------------
+    var buildUrl = "Build";
+    var config = {
+      dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+      frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "{{{ COMPANY_NAME }}}",
+      productName: "{{{ PRODUCT_NAME }}}",
+      productVersion: "{{{ PRODUCT_VERSION }}}"
+    };
+    var script = document.createElement("script");
+    script.src = buildUrl + "/{{{ LOADER_FILENAME }}}";
+    script.onload = function () {
+      createUnityInstance(document.querySelector("#unity-canvas"), config, function (p) {
+        document.getElementById("bar-full").style.width = (100 * p) + "%";
+      }).then(function (instance) {
+        window.unityInstance = instance; // used by the jslib as a SendMessage fallback
+        document.getElementById("loading").style.display = "none";
+      }).catch(function (m) { alert(m); });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

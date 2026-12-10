@@ -176,6 +176,14 @@ extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_Share(
 
                 if (!state->text.empty()) data.SetText(hstring(state->text));
 
+                // A lone URL is also offered as a web link (better support in some targets).
+                const std::wstring& t = state->text;
+                if ((t.rfind(L"http://", 0) == 0 || t.rfind(L"https://", 0) == 0) &&
+                    t.find_first_of(L" \t\r\n") == std::wstring::npos)
+                {
+                    try { data.SetWebLink(Uri(hstring(t))); } catch (...) {}
+                }
+
                 if (!state->files.empty())
                 {
                     auto deferral = request.GetDeferral();

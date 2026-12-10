@@ -44,6 +44,12 @@ public class OpenNativeShareDemo : MonoBehaviour
         if (GUILayout.Button("Share screenshot", GUILayout.Height(50)))
             NativeShare.ShareScreenshot("My screenshot", "Demo", OnDone);
 
+        if (GUILayout.Button("Copy text to clipboard", GUILayout.Height(50)))
+        {
+            NativeShare.CopyToClipboard("Hello from Unity!");
+            status = "Copied to clipboard";
+        }
+
         GUILayout.EndArea();
     }
 

@@ -37,6 +37,8 @@ namespace OpenNativeShare
             backend = new IOSShareBackend();
 #elif UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX
             backend = new DesktopShareBackend();
+#elif UNITY_WEBGL
+            backend = new WebGLShareBackend();
 #else
             backend = new UnsupportedShareBackend();
 #endif
