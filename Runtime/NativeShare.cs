@@ -113,6 +113,12 @@ namespace OpenNativeShare
             return this;
         }
 
+        /// <summary>
+        /// Windows / macOS: adds a native "Copy" entry (copies the text) to the share UI. Default true.
+        /// Android, iOS and WebGL already offer Copy themselves, so this has no effect there.
+        /// </summary>
+        public NativeShare SetShowCopyOption(bool show) { request.ShowCopy = show; return this; }
+
         public NativeShare SetCallback(ShareCallback onComplete) { callback = onComplete; return this; }
 
         // ---------------------------------------------------------------- actions

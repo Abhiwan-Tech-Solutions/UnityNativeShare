@@ -1,6 +1,6 @@
 {
   "name": "com.opennativeshare.unity",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "displayName": "Open Native Share",
   "description": "One-line native share sheet for Unity: share text, images, videos and any file on Android, iOS, macOS and Windows (with Editor support).",
   "unity": "2020.3",

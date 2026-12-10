@@ -10,10 +10,14 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.UI.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 
 #include <memory>
 #include <string>
+#include <thread>
+#include <cstring>
 #include <vector>
 
 #pragma comment(lib, "windowsapp")
@@ -22,6 +26,7 @@ using namespace winrt;
 using namespace winrt::Windows::Foundation;
 using namespace winrt::Windows::Foundation::Collections;
 using namespace winrt::Windows::Storage;
+using namespace winrt::Windows::Storage::Streams;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
 
 // Declared here so we don't depend on which SDK header defines it.
@@ -45,6 +50,67 @@ namespace
     DataTransferManager g_dtm{ nullptr };
     event_token g_dataToken{};
     event_token g_chosenToken{};
+    event_token g_providersToken{};
+    RandomAccessStreamReference g_copyIcon{ nullptr };
+
+    const unsigned char kCopyIconPng[] = {
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x08, 0x06, 0x00, 0x00, 0x00, 0xaa, 0x69, 0x71,
+    0xde, 0x00, 0x00, 0x00, 0x67, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0xed, 0xd9, 0xc1, 0x09, 0x00,
+    0x30, 0x08, 0x04, 0x41, 0xfb, 0x6f, 0x3a, 0x69, 0x22, 0x04, 0x4f, 0x67, 0x1b, 0x10, 0xe6, 0x75,
+    0x60, 0x95, 0x24, 0x49, 0xd2, 0xe3, 0xce, 0xe7, 0x00, 0x00, 0x68, 0x0c, 0x90, 0x7c, 0x03, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x24, 0x8c, 0x2d, 0x00, 0x00, 0x06, 0x2e, 0x3d, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0xd5, 0x00,
+    0xed, 0x5e, 0x63, 0x00, 0x00, 0x2c, 0xfc, 0xf8, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x24, 0x49, 0x92, 0x94, 0xdd, 0x05, 0x9a, 0xa7, 0x04, 0xdd,
+    0x12, 0x68, 0xb1, 0x86, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
+    };
+
+    // Writes the embedded PNG to %TEMP% and wraps it as a stream reference (once).
+    void EnsureCopyIcon()
+    {
+        if (g_copyIcon) return;
+        try
+        {
+            wchar_t tmp[MAX_PATH];
+            if (!GetTempPathW(MAX_PATH, tmp)) return;
+            std::wstring path = std::wstring(tmp) + L"OpenNativeShare_copy_icon.png";
+            HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (f == INVALID_HANDLE_VALUE) return;
+            DWORD written = 0;
+            WriteFile(f, kCopyIconPng, static_cast<DWORD>(sizeof(kCopyIconPng)), &written, nullptr);
+            CloseHandle(f);
+
+            // Resolve the file on a worker (MTA) thread so we never block an STA with an async .get().
+            std::thread t([path]()
+            {
+                try
+                {
+                    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+                    StorageFile file = StorageFile::GetFileFromPathAsync(hstring(path)).get();
+                    g_copyIcon = RandomAccessStreamReference::CreateFromFile(file);
+                }
+                catch (...) {}
+            });
+            t.join();
+        }
+        catch (...) {}
+    }
+
+    bool CopyTextToClipboard(HWND owner, const std::wstring& text)
+    {
+        if (!OpenClipboard(owner)) return false;
+        EmptyClipboard();
+        size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+        HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (!h) { CloseClipboard(); return false; }
+        void* ptr = GlobalLock(h);
+        std::memcpy(ptr, text.c_str(), bytes);
+        GlobalUnlock(h);
+        if (!SetClipboardData(CF_UNICODETEXT, h)) { GlobalFree(h); CloseClipboard(); return false; }
+        CloseClipboard();
+        return true;
+    }
 
 
     // Resolves files off the UI thread, then completes the deferral. Only used when files are shared.
@@ -132,7 +198,7 @@ extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_IsSupported()
 }
 
 extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_Share(
-    const char* title, const char* text, const char* files, float /*anchorX*/, float /*anchorY*/, ResultCallback cb)
+    const char* title, const char* text, const char* files, float /*anchorX*/, float /*anchorY*/, int showCopy, ResultCallback cb)
 {
     try
     {
@@ -155,6 +221,7 @@ extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_Share(
         {
             g_dtm.DataRequested(g_dataToken);
             g_dtm.TargetApplicationChosen(g_chosenToken);
+            g_dtm.ShareProvidersRequested(g_providersToken);
             g_dtm = nullptr;
         }
 
@@ -198,6 +265,32 @@ extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_Share(
                 std::string name = winrt::to_string(args.ApplicationName());
                 cb(1, name.c_str());
             });
+
+        // Native "Copy" entry inside the Share UI (Windows 10 1709+). Failure here must never break sharing.
+        if (showCopy && !state->text.empty())
+        {
+            try
+            {
+                EnsureCopyIcon();
+                if (g_copyIcon)
+                {
+                    g_providersToken = dtm.ShareProvidersRequested(
+                        [state, cb, hwnd](DataTransferManager const&, ShareProvidersRequestedEventArgs const& args)
+                        {
+                            ShareProviderHandler handler([state, cb, hwnd](ShareProviderOperation const& op)
+                            {
+                                bool ok = CopyTextToClipboard(hwnd, state->text);
+                                op.ReportCompleted();
+                                if (cb) cb(ok ? 1 : 4, "Copy");
+                            });
+                            winrt::Windows::UI::Color bg{ 255, 60, 60, 60 };
+                            ShareProvider provider(hstring(L"Copy"), g_copyIcon, bg, handler);
+                            args.Providers().Append(provider);
+                        });
+                }
+            }
+            catch (...) {}
+        }
 
         g_dtm = dtm;
         check_hresult(interop->ShowShareUIForWindow(hwnd));

@@ -10,6 +10,8 @@ namespace OpenNativeShare
         public readonly List<string> Files = new List<string>();
         /// <summary>Normalized viewport position (0-1, origin bottom-left) used as popover anchor. -1 = centre.</summary>
         public float AnchorX = -1f, AnchorY = -1f;
+        /// <summary>Windows / macOS: add a native 'Copy' entry to the share UI (text only).</summary>
+        public bool ShowCopy = true;
         public string FilesJoined { get { return string.Join("\n", Files.ToArray()); } }
     }
 

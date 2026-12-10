@@ -3,6 +3,8 @@
 
 typedef void (*ResultCallback)(int code, const char* target);
 static ResultCallback g_callback = NULL;
+static NSString* g_text = nil;      // text offered by the native "Copy" entry
+static BOOL g_showCopy = NO;
 
 static void Report(int code, NSString* target)
 {
@@ -21,6 +23,27 @@ static void Report(int code, NSString* target)
 {
     return self;
 }
+- (NSArray<NSSharingService*>*)sharingServicePicker:(NSSharingServicePicker*)picker
+                           sharingServicesForItems:(NSArray*)items
+                           proposedSharingServices:(NSArray<NSSharingService*>*)proposed
+{
+    NSMutableArray* result = [proposed mutableCopy];
+    NSString* text = g_text;
+    if (g_showCopy && text.length > 0)
+    {
+        NSSharingService* copy = [[NSSharingService alloc] initWithTitle:@"Copy"
+                                                                   image:[NSImage imageNamed:NSImageNameMultipleDocuments]
+                                                          alternateImage:nil
+                                                                 handler:^{
+            NSPasteboard* pb = [NSPasteboard generalPasteboard];
+            [pb clearContents];
+            [pb setString:text forType:NSPasteboardTypeString];
+            Report(1, @"Copy");
+        }];
+        [result insertObject:copy atIndex:0];
+    }
+    return result;
+}
 - (void)sharingService:(NSSharingService*)service didShareItems:(NSArray*)items { Report(1, service.title); }
 - (void)sharingService:(NSSharingService*)service didFailToShareItems:(NSArray*)items error:(NSError*)error { Report(2, service.title); }
 @end
@@ -33,11 +56,13 @@ static NSString* Str(const char* s) { return (s && s[0]) ? [NSString stringWithU
 extern "C" __attribute__((visibility("default"))) int OpenNativeShare_IsSupported(void) { return 1; }
 
 extern "C" __attribute__((visibility("default")))
-int OpenNativeShare_Share(const char* title, const char* text, const char* files, float anchorX, float anchorY, ResultCallback cb)
+int OpenNativeShare_Share(const char* title, const char* text, const char* files, float anchorX, float anchorY, int showCopy, ResultCallback cb)
 {
     g_callback = cb;
     NSString* nsText = Str(text);
     NSString* nsFiles = Str(files);
+    g_text = nsText;
+    g_showCopy = showCopy != 0;
 
     NSMutableArray* items = [NSMutableArray array];
     if (nsText.length > 0) [items addObject:nsText];

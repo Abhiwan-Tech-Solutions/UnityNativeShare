@@ -51,6 +51,7 @@ needs to be linked or configured on iOS.
 | `AddFile(byte[] data, string fileName)` | Share generated data |
 | `AddImage(Texture2D, string fileName)` | PNG or JPG (by extension); non-readable textures work |
 | `SetAnchor(Vector2 viewport01)` | iPad / macOS popover anchor (default: centre) |
+| `SetShowCopyOption(bool)` | Windows / macOS: native "Copy" entry in the share UI (default on) |
 | `SetCallback(ShareCallback)` | Called on the main thread |
 | `Share()` | Opens the share UI, returns `true` if launched |
 | `NativeShare.IsSupported` | Is sharing available? |
@@ -80,6 +81,9 @@ Android and iOS work out of the box.
 - macOS: the bundle is ad-hoc signed. If you notarize your app, Unity/Xcode re-signs plugins with your identity.
 - Android: if you enable minification, keep `com.opennativeshare.**`.
 - Windows: `DataPackage` file sharing needs Windows 10 1607+. Some target apps ignore text when a file is attached; that is OS/app behaviour.
+
+## Author
+Primus - https://github.com/Abhiwan-Tech-Solutions
 
 ## License
 MIT

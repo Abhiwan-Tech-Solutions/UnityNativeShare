@@ -20,7 +20,7 @@ namespace OpenNativeShare
 
         // Strings are passed as null-terminated UTF-8 byte arrays so non-ASCII text works on Windows too.
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-        private static extern int OpenNativeShare_Share(byte[] title, byte[] text, byte[] files, float anchorX, float anchorY, NativeCallback callback);
+        private static extern int OpenNativeShare_Share(byte[] title, byte[] text, byte[] files, float anchorX, float anchorY, int showCopy, NativeCallback callback);
 
         private static readonly NativeCallback callbackRef = OnNative; // keep alive (GC)
         private int supported = -1;
@@ -45,7 +45,7 @@ namespace OpenNativeShare
         public bool Share(ShareRequest r)
         {
             if (!IsSupported) return false;
-            return OpenNativeShare_Share(Utf8(r.Title), Utf8(r.Text), Utf8(r.FilesJoined), r.AnchorX, r.AnchorY, callbackRef) == 1;
+            return OpenNativeShare_Share(Utf8(r.Title), Utf8(r.Text), Utf8(r.FilesJoined), r.AnchorX, r.AnchorY, r.ShowCopy ? 1 : 0, callbackRef) == 1;
         }
 
         [MonoPInvokeCallback(typeof(NativeCallback))]

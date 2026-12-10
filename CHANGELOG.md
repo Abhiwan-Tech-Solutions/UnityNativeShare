@@ -1,4 +1,8 @@
 # Changelog
+## 1.2.0
+- Windows & macOS: native "Copy" entry inside the share UI (copies the shared text). Disable with
+  `.SetShowCopyOption(false)`. Windows uses ShareProvider (Windows 10 1709+); macOS uses a custom NSSharingService.
+- Native libraries must be rebuilt (GitHub Action) for this version.
 ## 1.1.1
 - Windows: `NativeShare.WindowsShareTextAsFile` is now **off by default** (text is shared as plain text only,
   no `message.txt`). Set it to true only if a share target opens blank for text-only shares.
