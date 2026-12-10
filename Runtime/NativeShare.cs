@@ -26,11 +26,11 @@ namespace OpenNativeShare
         private static bool cleaned;
 
         /// <summary>
-        /// Windows only (ignored elsewhere). The Windows share UI shows some targets (Teams, Mail...) as a small
-        /// overlay that can stay blank for text-only shares. When true (default), a text-only share also attaches
-        /// the text as a .txt file, which Windows hands over to the target app reliably.
+        /// Windows only (ignored elsewhere). Default false = text is shared as plain text only.
+        /// Set to true as a workaround if some share targets (Teams, Mail...) open blank for text-only shares:
+        /// the text is then also attached as a small .txt file (WindowsTextFileName).
         /// </summary>
-        public static bool WindowsShareTextAsFile = true;
+        public static bool WindowsShareTextAsFile = false;
         public static string WindowsTextFileName = "message.txt";
 
         // ---------------------------------------------------------------- builder API

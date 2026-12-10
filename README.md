@@ -1,7 +1,7 @@
 # Open Native Share for Unity
 
 One-line **native share sheet** for Unity. Share **text, images, videos and any file** on
-**Android, iOS, macOS and Windows** - with **Editor support**. MIT licensed.
+**Android, iOS, macOS, Windows and WebGL** - with **Editor support**. MIT licensed.
 
 Unity **2020.3.18f1 and newer** (incl. Unity 2021 / 2022 / 6).
 
@@ -37,7 +37,8 @@ Import the **Demo** sample from the Package Manager to try it.
 | Windows 10 1607+ (x64 / x86) | WinRT Share UI via `IDataTransferManagerInterop` | `Shared` + app name. Cancel is not reported by Windows |
 | Unity Editor (Win/Mac) | Real native UI when native lib is built, otherwise fallback | |
 | Editor fallback / Linux editor | text -> clipboard, first file revealed in Explorer/Finder | `Unknown` |
-| Linux / WebGL player | not supported -> `ShareResult.NotSupported` | |
+| WebGL (browser) | Web Share API via `.jslib`; fallback dialog on browsers without it; optional custom HTML | `Shared` / `NotShared` + target name for fallback actions |
+| Linux player | not supported -> `ShareResult.NotSupported` | |
 
 Everything is automatic: the Android provider is injected into the manifest at build time; nothing
 needs to be linked or configured on iOS.
@@ -54,9 +55,14 @@ needs to be linked or configured on iOS.
 | `Share()` | Opens the share UI, returns `true` if launched |
 | `NativeShare.IsSupported` | Is sharing available? |
 | `NativeShare.ShareScreenshot(...)` | Captures + shares the screen |
+| `NativeShare.CopyToClipboard(string)` | Native copy on every platform (call from a click on WebGL) |
+| `NativeShare.WindowsShareTextAsFile` | Windows workaround, **off by default**: when `true`, text-only shares also attach a `.txt` file |
 | `NativeShare.ClearTempFiles()` | Removes temp files created by the plugin |
 
 Files must be real files on disk (not `StreamingAssets` paths inside an APK).
+
+## WebGL
+See [`Documentation~/WebGL.md`](Documentation~/WebGL.md): browser requirements, custom HTML template, and how to call your own `.jslib`.
 
 ## Building the native libraries (macOS & Windows)
 Binaries are built from `Native~/`. Easiest: push to GitHub and run the **Build native plugins**
