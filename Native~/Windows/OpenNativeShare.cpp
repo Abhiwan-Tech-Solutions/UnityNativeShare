@@ -46,6 +46,25 @@ namespace
     event_token g_dataToken{};
     event_token g_chosenToken{};
 
+
+    // Resolves files off the UI thread, then completes the deferral. Only used when files are shared.
+    winrt::fire_and_forget AddFilesAsync(std::shared_ptr<ShareState> s, DataPackage data, DataRequestDeferral deferral)
+    {
+        co_await winrt::resume_background();
+        try
+        {
+            std::vector<IStorageItem> items;
+            for (auto const& path : s->files)
+            {
+                StorageFile f = co_await StorageFile::GetFileFromPathAsync(hstring(path));
+                items.push_back(f);
+            }
+            data.SetStorageItems(winrt::single_threaded_vector<IStorageItem>(std::move(items)), true);
+        }
+        catch (...) { /* share what we could resolve */ }
+        deferral.Complete();
+    }
+
     std::wstring Widen(const char* s)
     {
         if (!s || !s[0]) return L"";
@@ -143,31 +162,25 @@ extern "C" __declspec(dllexport) int __cdecl OpenNativeShare_Share(
         check_hresult(interop->GetForWindow(hwnd, winrt::guid_of<DataTransferManager>(), winrt::put_abi(dtm)));
 
         g_dataToken = dtm.DataRequested(
-            [state](DataTransferManager const&, DataRequestedEventArgs const& args) -> winrt::fire_and_forget
+            [state](DataTransferManager const&, DataRequestedEventArgs const& args)
             {
-                auto s = state; // copy before the first co_await (lambda may be destroyed)
+                // Plain synchronous handler (same pattern as Microsoft's sample).
+                // A deferral is only taken when files must be resolved asynchronously.
                 auto request = args.Request();
-                auto deferral = request.GetDeferral();
                 auto data = request.Data();
-                data.Properties().Title(hstring(s->title));
-                if (!s->text.empty()) data.SetText(hstring(s->text));
 
-                if (!s->files.empty())
+                data.Properties().Title(hstring(state->title));
+                std::wstring desc = state->text.empty() ? state->title : state->text.substr(0, 100);
+                data.Properties().Description(hstring(desc));
+                data.RequestedOperation(DataPackageOperation::Copy);
+
+                if (!state->text.empty()) data.SetText(hstring(state->text));
+
+                if (!state->files.empty())
                 {
-                    co_await winrt::resume_background();
-                    try
-                    {
-                        std::vector<IStorageItem> items;
-                        for (auto const& path : s->files)
-                        {
-                            StorageFile f = co_await StorageFile::GetFileFromPathAsync(hstring(path));
-                            items.push_back(f);
-                        }
-                        data.SetStorageItems(winrt::single_threaded_vector<IStorageItem>(std::move(items)), true);
-                    }
-                    catch (...) { /* share what we could resolve (text only) */ }
+                    auto deferral = request.GetDeferral();
+                    AddFilesAsync(state, data, deferral);
                 }
-                deferral.Complete();
             });
 
         g_chosenToken = dtm.TargetApplicationChosen(
